@@ -263,27 +263,7 @@ switch ($case):
         //extract it to plugins folder
         if (!sizeof($ERRORS)) {
             if (class_exists('ZipArchive')) {
-                $zip = new ZipArchive();
-
-                if ($zip->open($_FILES['plugin_file']['tmp_name']) === true) {
-                    if (!$zip->extractTo(PATH . KLEEJA_PLUGINS_FOLDER)) {
-                        $ERRORS[] = sprintf($lang['EXTRACT_ZIP_FAILED'], KLEEJA_PLUGINS_FOLDER);
-                    }
-
-                    $plugin_name = trim($zip->getNameIndex(0));
-                    $plugin_name_and_version = split_plugin_name_from_version($plugin_name);
-
-                    if (is_array($plugin_name_and_version)) {
-                        $plugin_name = $plugin_name_and_version['name'];
-                    }
-
-                    rename(
-                        PATH . KLEEJA_PLUGINS_FOLDER . '/' . trim($zip->getNameIndex(0), '/'),
-                        PATH . KLEEJA_PLUGINS_FOLDER . '/' . $plugin_name,
-                    );
-
-                    $zip->close();
-                } else {
+                if (!extract_plugin_zip($_FILES['plugin_file']['tmp_name'])) {
                     $ERRORS[] = sprintf($lang['EXTRACT_ZIP_FAILED'], KLEEJA_PLUGINS_FOLDER);
                 }
             } else {
@@ -647,42 +627,33 @@ switch ($case):
                     version_compare(strtolower($store_plugins[$plugin_name]['kj_max_version']), KLEEJA_VERSION, '>=')
                 ) {
                     $plugin_name_link = $store_plugins[$plugin_name]['url'];
+                    $zip_path = PATH . 'cache/' . $plugin_name . '.zip';
 
                     $plugin_archive = FetchFile::make($plugin_name_link)
-                        ->setDestinationPath(PATH . 'cache/' . $plugin_name . '.zip')
+                        ->setDestinationPath($zip_path)
                         ->isBinaryFile(true)
                         ->get();
 
                     if ($plugin_archive) {
-                        if (file_exists(PATH . 'cache/' . $plugin_name . '.zip')) {
-                            $zip = new ZipArchive();
+                        if (file_exists($zip_path)) {
+                            $extracted = extract_plugin_zip($zip_path, $plugin_name);
 
-                            if ($zip->open(PATH . 'cache/' . $plugin_name . '.zip') === true) {
-                                if ($zip->extractTo(PATH . KLEEJA_PLUGINS_FOLDER)) {
-                                    // we dont need the zip file anymore
-                                    kleeja_unlink(PATH . 'cache/' . $plugin_name . '.zip');
+                            // we dont need the zip file anymore
+                            kleeja_unlink($zip_path);
 
-                                    // uploaded plugin's archive has different name, so we change it
-                                    rename(
-                                        PATH . KLEEJA_PLUGINS_FOLDER . '/' . trim($zip->getNameIndex(0), '/'),
-                                        PATH . KLEEJA_PLUGINS_FOLDER . '/' . $plugin_name,
-                                    );
+                            if ($extracted) {
+                                // download or update msg
+                                $adminAjaxContent =
+                                    '1:::' .
+                                    sprintf($lang[$is_update ? 'ITEM_UPDATED' : 'ITEM_DOWNLOADED'], $plugin_name);
 
-                                    $zip->close();
-
-                                    // download or update msg
-                                    $adminAjaxContent =
-                                        '1:::' .
-                                        sprintf($lang[$is_update ? 'ITEM_UPDATED' : 'ITEM_DOWNLOADED'], $plugin_name);
-
-                                    //in case of update, delete back up version
-                                    if (file_exists(PATH . KLEEJA_PLUGINS_FOLDER . '/' . $plugin_name . '_backup')) {
-                                        kleeja_unlink(PATH . KLEEJA_PLUGINS_FOLDER . '/' . $plugin_name . '_backup');
-                                    }
-                                } else {
-                                    $adminAjaxContent =
-                                        '1003:::' . sprintf($lang['EXTRACT_ZIP_FAILED'], KLEEJA_PLUGINS_FOLDER);
+                                //in case of update, delete back up version
+                                if (file_exists(PATH . KLEEJA_PLUGINS_FOLDER . '/' . $plugin_name . '_backup')) {
+                                    kleeja_unlink(PATH . KLEEJA_PLUGINS_FOLDER . '/' . $plugin_name . '_backup');
                                 }
+                            } else {
+                                $adminAjaxContent =
+                                    '1003:::' . sprintf($lang['EXTRACT_ZIP_FAILED'], KLEEJA_PLUGINS_FOLDER);
                             }
                         } else {
                             $adminAjaxContent = '1004:::' . $lang['DOWNLOADED_FILE_NOT_FOUND'];
