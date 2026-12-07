@@ -29,7 +29,7 @@ class Plugins
     /**
      * A plugin name is a folder name, it can't be empty, "." or ".."
      */
-    private const NAME_PATTERN = '/^[a-z0-9_-][a-z0-9_.-]*$/i';
+    private const NAME_PATTERN = '/^[a-z0-9_-][a-z0-9_.-]*$/iD';
 
     /**
      * List of loaded plugins
@@ -548,8 +548,12 @@ class Plugins
      * @param  string $plugin_name
      * @return array
      */
-    private static function definition(string $plugin_name): array
+    public static function definition(string $plugin_name): array
     {
+        if (preg_match(self::NAME_PATTERN, $plugin_name) !== 1) {
+            return [];
+        }
+
         //the enabled plugins were included when the instance was made
         self::getInstance();
 
