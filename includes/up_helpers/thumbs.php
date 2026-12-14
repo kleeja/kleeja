@@ -193,8 +193,16 @@ function scale_image_imagick(int $x, int $y, int $cx, int $cy): array
 
 function helper_thumb_imagick(string $name, string $ext, string $filename, int $new_w, int $new_h): void
 {
+    //Imagick reads the file as the image format of its content, never one it picks itself:
+    //an SVG or MVG with an image name would make it read local files and URLs
+    $format = kleeja_raster_format($name);
+
+    if ($format === null) {
+        return;
+    }
+
     //intiating the Imagick lib
-    $im = new Imagick($name);
+    $im = new Imagick($format . ':' . $name);
 
     //guess the right thumb height, weights
     [$thumb_w, $thumb_h] = scale_image_imagick($im->getImageWidth(), $im->getImageHeight(), $new_w, $new_h);

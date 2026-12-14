@@ -529,7 +529,7 @@ class defaultUploader implements KleejaUploader
             // guest
             if ($current_user_id === -1) {
                 $this->addErrorMessage(
-                    sprintf($lang['FORBID_EXT'], $fileInfo['fileExtension']) .
+                    sprintf($lang['FORBID_EXT'], htmlspecialchars($fileInfo['fileExtension'])) .
                         '<br> <a href="' .
                         ($config['mod_writer'] ? 'register.html' : 'ucp.php?go=register') .
                         '" title="' .
@@ -541,7 +541,7 @@ class defaultUploader implements KleejaUploader
             }
             // a member
             else {
-                $this->addErrorMessage(sprintf($lang['FORBID_EXT'], $fileInfo['fileExtension']));
+                $this->addErrorMessage(sprintf($lang['FORBID_EXT'], htmlspecialchars($fileInfo['fileExtension'])));
             }
         }
         // bad chars in the filename
@@ -594,7 +594,7 @@ class defaultUploader implements KleejaUploader
             if ($file) {
                 $this->saveToDatabase($fileInfo);
             } else {
-                $this->addErrorMessage(sprintf($lang['CANT_UPLAOD'], $fileInfo['originalFileName']));
+                $this->addErrorMessage(sprintf($lang['CANT_UPLAOD'], htmlspecialchars($fileInfo['originalFileName'])));
             }
         }
     }

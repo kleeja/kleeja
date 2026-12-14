@@ -12,7 +12,7 @@ if (!defined('IN_COMMON')) {
     exit();
 }
 
-define('KLEEJA_VERSION', '4.0.4');
+define('KLEEJA_VERSION', '4.0.5');
 define('KLEEJA_DB_VERSION', '13');
 
 // Kleeja min requirements

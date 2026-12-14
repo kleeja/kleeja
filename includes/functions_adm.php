@@ -48,9 +48,9 @@ function kleeja_admin_err(
             $msg .
             ($redirect
                 ? "\n" .
-                    '<script type="text/javascript">setTimeout("get_kleeja_link(\'' .
-                    str_replace('&amp;', '&', $redirect) .
-                    '\');", ' .
+                    '<script type="text/javascript">setTimeout(function () { get_kleeja_link(' .
+                    kleeja_js_string(str_replace('&amp;', '&', (string) $redirect)) .
+                    '); }, ' .
                     $rs * 1000 .
                     ');</script>'
                 : '');

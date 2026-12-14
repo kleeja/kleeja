@@ -31,8 +31,10 @@ get_lang('acp');
 
 //
 //need to login again
+//a user whose group lost enter_acp after the login loses the panel at once, not when the ACP session ends
 //
 if (
+    !user_can('enter_acp') ||
     empty($_SESSION['ADMINLOGIN']) ||
     $_SESSION['ADMINLOGIN'] !== md5(sha1($config['h_key']) . $usrcp->name() . $config['siteurl']) ||
     (empty($_SESSION['USER_SESS']) || $_SESSION['USER_SESS'] !== KJ_SESSION) ||

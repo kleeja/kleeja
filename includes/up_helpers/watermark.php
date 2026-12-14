@@ -110,10 +110,19 @@ function helper_watermark(string $name, string $ext): void
 //
 function helper_watermark_imagick(string $name, string $ext, string $logo): void
 {
-    //Not just me babe, All the places misses you ..
-    $im = new Imagick($name);
+    //Imagick reads each file as the image format of its content, never one it picks itself:
+    //an SVG or MVG with an image name would make it read local files and URLs
+    $format = kleeja_raster_format($name);
+    $logo_format = kleeja_raster_format($logo);
 
-    $watermark = new Imagick($logo);
+    if ($format === null || $logo_format === null) {
+        return;
+    }
+
+    //Not just me babe, All the places misses you ..
+    $im = new Imagick($format . ':' . $name);
+
+    $watermark = new Imagick($logo_format . ':' . $logo);
     //$watermark->readImage($);
 
     //how big are the images?
