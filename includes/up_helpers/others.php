@@ -213,6 +213,12 @@ function check_mime_type(string $given_file_mime, string $file_ext, string $file
         return $return;
     }
 
+    //an image that Kleeja decodes for thumbs and watermarks has to hold one of those images.
+    //The MIME check below matches a part of the type only, and an SVG named .png passed it as image/svg+xml
+    if (in_array(strtolower($file_ext), ['png', 'gif', 'jpg', 'jpeg', 'bmp'], true)) {
+        return kleeja_raster_format($file_path) !== null;
+    }
+
     $mime = '';
 
     if (function_exists('finfo_open') || function_exists('mime_content_type')) {

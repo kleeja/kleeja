@@ -123,9 +123,9 @@ if (ip('submit')) {
     //show msg now
     $text =
         ($affected && (isset($ids) && sizeof($ids)) ? $lang['FILES_UPDATED'] : $lang['NO_UP_CHANGE_S']) .
-        '<script type="text/javascript"> setTimeout("get_kleeja_link(\'' .
-        str_replace('&amp;', '&', $action) .
-        '\');", 2000);</script>' .
+        '<script type="text/javascript"> setTimeout(function () { get_kleeja_link(' .
+        kleeja_js_string(str_replace('&amp;', '&', $action)) .
+        '); }, 2000);</script>' .
         "\n";
     $stylee = 'admin_info';
 } else {

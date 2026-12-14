@@ -190,7 +190,9 @@ while ($row = $SQL->fetch_array($result)) {
     }
 
     //when submit
-    if (ip('submit')) {
+    //only the settings that this page shows are saved. A row without a field is kept by its own page,
+    //a founder-only plugin page or the code (h_key ...), and the posted name of such a row must not change it
+    if (ip('submit') && !empty($row['option'])) {
         //the text as it was typed, it is encoded once when it is saved below.
         //p() encodes what it reads, and the saved value is encoded already, so both are decoded here,
         //or every save would encode the text once more (&amp; to &amp;amp;)

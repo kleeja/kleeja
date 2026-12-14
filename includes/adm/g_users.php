@@ -18,7 +18,7 @@ $current_smt = preg_replace('/[^a-z0-9_]/i', '', g('smt', default: 'general'));
 
 $action =
     basename(ADMIN_PATH) . '?cp=' . basename(__FILE__, '.php') . (ig('page') ? '&amp;page=' . g('page', 'int') : '');
-$action .= ig('search_id') ? '&amp;search_id=' . g('search') : '';
+$action .= ig('search_id') ? '&amp;search_id=' . g('search_id') : '';
 $action .= (ig('qg') ? '&amp;qg=' . g('qg', 'int') : '') . '&amp;smt=' . $current_smt;
 $action_all =
     basename(ADMIN_PATH) .
@@ -108,13 +108,18 @@ if (ig('deleteuserfile')) {
         kleeja_admin_err($lang['INVALID_GET_KEY'], title: $lang['ERROR'], redirect: $action_all, rs: 2);
     }
 
+    $target_user = $SQL->fetch_array(
+        $SQL->query("SELECT founder FROM {$dbprefix}users WHERE id = :id", ['id' => g('deleteuserfile', 'int')]),
+    );
+
     //is exists ?
-    if (
-        !$SQL->num_rows(
-            $SQL->query("SELECT * FROM {$dbprefix}users WHERE id = :id", ['id' => g('deleteuserfile', 'int')]),
-        )
-    ) {
+    if (!$target_user) {
         redirect($action_all);
+    }
+
+    //only a founder deletes the files of a founder, as the users list shows
+    if ((int) $target_user['founder'] === 1 && (int) $userinfo['founder'] !== 1) {
+        kleeja_admin_err($lang['HV_NOT_PRVLG_ACCESS'], title: $lang['ERROR'], redirect: $action_all, rs: 2);
     }
 
     $query = [
@@ -205,9 +210,21 @@ if (ig('del_user')) {
         kleeja_admin_err($lang['INVALID_GET_KEY'], title: $lang['ERROR'], redirect: $action_all, rs: 2);
     }
 
+    $target_user = $SQL->fetch_array(
+        $SQL->query("SELECT founder FROM {$dbprefix}users WHERE id = :id", ['id' => g('del_user', 'int')]),
+    );
+
     //is exists ?
-    if (!$SQL->num_rows($SQL->query("SELECT * FROM {$dbprefix}users WHERE id = :id", ['id' => g('del_user', 'int')]))) {
+    if (!$target_user) {
         redirect($action_all);
+    }
+
+    //as the users list shows: nobody deletes their own account here, and only a founder deletes a founder
+    if (
+        g('del_user', 'int') === (int) $userinfo['id'] ||
+        ((int) $target_user['founder'] === 1 && (int) $userinfo['founder'] !== 1)
+    ) {
+        kleeja_admin_err($lang['HV_NOT_PRVLG_ACCESS'], title: $lang['ERROR'], redirect: $action_all, rs: 2);
     }
 
     //delete all files in just one query
@@ -331,6 +348,14 @@ if (ip('edituser')) {
     $result = $SQL->build($query);
     $udata = $SQL->fetch_array($result);
     $SQL->freeresult($result);
+
+    //only a founder edits a founder or changes the founder flag, as the edit form shows
+    if ((int) $userinfo['founder'] !== 1 && ((int) $udata['founder'] === 1 || ip('l_founder'))) {
+        kleeja_admin_err(
+            $lang['HV_NOT_PRVLG_ACCESS'],
+            redirect: basename(ADMIN_PATH) . '?cp=' . basename(__FILE__, '.php'),
+        );
+    }
 
     $new_clean_name = trim(kleeja_html_encode($usrcp->cleanusername(p('l_name'))));
 
@@ -1458,9 +1483,9 @@ if (ip('submit')) {
 
     $text =
         ($affected ? $lang['USERS_UPDATED'] : $lang['NO_UP_CHANGE_S']) .
-        '<script type="text/javascript"> setTimeout("get_kleeja_link(\'' .
-        str_replace('&amp;', '&', $g_link) .
-        '\');", 2000);</script>' .
+        '<script type="text/javascript"> setTimeout(function () { get_kleeja_link(' .
+        kleeja_js_string(str_replace('&amp;', '&', $g_link)) .
+        '); }, 2000);</script>' .
         "\n";
     $stylee = 'admin_info';
 }

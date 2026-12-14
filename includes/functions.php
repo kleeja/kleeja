@@ -556,6 +556,26 @@ function kleeja_unlink(string $filePath, bool $cache_file = false): bool
 }
 
 /**
+ * the raster format of an image file, read from its content by getimagesize(), for the images Kleeja decodes.
+ * An SVG, MVG or text file is none of them, whatever its name says
+ * @param  string      $file_path
+ * @return string|null the Imagick name of the format, null when the file is not one of these images
+ */
+function kleeja_raster_format(string $file_path): ?string
+{
+    $info = @getimagesize($file_path);
+
+    return match ($info[2] ?? 0) {
+        IMAGETYPE_JPEG => 'jpeg',
+        IMAGETYPE_PNG => 'png',
+        IMAGETYPE_GIF => 'gif',
+        IMAGETYPE_BMP => 'bmp',
+        IMAGETYPE_WEBP => 'webp',
+        default => null,
+    };
+}
+
+/**
  * Get mime header
  * @param  string $ext file extension
  * @return string mime

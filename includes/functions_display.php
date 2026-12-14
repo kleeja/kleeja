@@ -692,6 +692,21 @@ function big_error(string $error_title, string $msg_text, bool $error = true): v
 }
 
 /**
+ * a text as a JavaScript string, with its quotes, safe in a <script> element and in an HTML attribute.
+ * The same as the js filter of the templates: HTML encoding does not stop a \x27 in a JavaScript string
+ * @param  string $text
+ * @return string
+ */
+function kleeja_js_string(string $text): string
+{
+    return json_encode(
+        $text,
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE,
+    ) ?:
+        '""';
+}
+
+/**
  * Redirect to a url
  * @param  string $url
  * @param  bool   $header true for header location redirect or false for html meta
@@ -711,15 +726,15 @@ function redirect(string $url, bool $header = true, bool $exit = true, int $sec 
         header('Location: ' . str_replace(['&amp;'], ['&'], $url));
     } else {
         $gre =
-            '<script type="text/javascript"> setTimeout("window.location.href = \'' .
-            str_replace(['&amp;'], ['&'], $url) .
-            '\'", ' .
+            '<script type="text/javascript"> setTimeout(function () { window.location.href = ' .
+            kleeja_js_string(str_replace(['&amp;'], ['&'], $url)) .
+            '; }, ' .
             $sec * 1000 .
             '); </script>' .
             '<noscript><meta http-equiv="refresh" content="' .
             $sec .
             ';url=' .
-            $url .
+            htmlspecialchars($url, ENT_QUOTES, 'UTF-8', false) .
             '" /></noscript>';
 
         if ($return) {
