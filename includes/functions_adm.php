@@ -514,6 +514,158 @@ function split_plugin_name_from_version(string $fileName): ?array
 }
 
 /**
+ * Locate the single root plugin folder inside an open zip archive and collect its entry names.
+ * @param  ZipArchive $zip
+ * @return array|null ['folder' => string, 'entries' => string[]], or null on invalid layout
+ */
+function find_plugin_zip_entries(ZipArchive $zip): ?array
+{
+    $roots = [];
+    $entries_by_root = [];
+
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $raw_entry = (string) $zip->getNameIndex($i);
+        $normalized = str_replace('\\', '/', $raw_entry);
+        $normalized = preg_replace('#^(?:\./)+#', '', ltrim($normalized, '/'));
+
+        if ($normalized === '' || $normalized === '__MACOSX' || str_starts_with($normalized, '__MACOSX/')) {
+            continue;
+        }
+
+        $is_dir = str_ends_with($normalized, '/');
+        $parts = explode('/', rtrim($normalized, '/'));
+
+        if (in_array('..', $parts, true)) {
+            return null;
+        }
+
+        if (!$is_dir && sizeof($parts) === 2 && $parts[1] === 'init.php') {
+            $roots[$parts[0]] = true;
+        }
+
+        if ($parts[0] !== '') {
+            $entries_by_root[$parts[0]][] = $raw_entry;
+        }
+    }
+
+    if (sizeof($roots) !== 1) {
+        return null;
+    }
+
+    $folder = (string) array_key_first($roots);
+
+    if (!kleeja_is_folder_name($folder)) {
+        return null;
+    }
+
+    return [
+        'folder' => $folder,
+        'entries' => $entries_by_root[$folder],
+    ];
+}
+
+/**
+ * Extract a plugin zip archive into the plugins folder and verify its layout.
+ * @param  string      $zip_path       Path to the zip archive
+ * @param  string|null $plugin_name    Target plugin folder name, or null to derive from archive
+ * @param  string|null $plugins_folder Target plugins directory, defaults to PATH . KLEEJA_PLUGINS_FOLDER
+ * @return bool
+ */
+function extract_plugin_zip(string $zip_path, ?string $plugin_name = null, ?string $plugins_folder = null): bool
+{
+    if (!class_exists('ZipArchive')) {
+        return false;
+    }
+
+    $zip = new ZipArchive();
+
+    if ($zip->open($zip_path) !== true) {
+        return false;
+    }
+
+    // Inspect entries before extracting so flat or malformed zips don't spill into plugins/
+    $archive = find_plugin_zip_entries($zip);
+
+    if ($archive === null) {
+        $zip->close();
+
+        return false;
+    }
+
+    $extracted_folder = $archive['folder'];
+
+    if ($plugin_name === null) {
+        $plugin_name_and_version = split_plugin_name_from_version($extracted_folder);
+        $plugin_name = is_array($plugin_name_and_version) ? $plugin_name_and_version['name'] : $extracted_folder;
+    }
+
+    if (!kleeja_is_folder_name($plugin_name)) {
+        $zip->close();
+
+        return false;
+    }
+
+    $plugins_folder = rtrim(
+        $plugins_folder ?? PATH . (defined('KLEEJA_PLUGINS_FOLDER') ? KLEEJA_PLUGINS_FOLDER : 'plugins'),
+        '/\\',
+    );
+    $target_existed_before = file_exists($plugins_folder . '/' . $plugin_name);
+    $extracted = $zip->extractTo($plugins_folder, $archive['entries']);
+    $zip->close();
+
+    if (!$extracted) {
+        return false;
+    }
+
+    $old_path = $plugins_folder . '/' . $extracted_folder;
+    $new_path = $plugins_folder . '/' . $plugin_name;
+
+    if ($extracted_folder === $plugin_name) {
+        if (!is_file($new_path . '/init.php') && !$target_existed_before && is_dir($new_path)) {
+            kleeja_unlink($new_path);
+        }
+
+        return is_file($new_path . '/init.php');
+    }
+
+    if (!is_file($old_path . '/init.php')) {
+        if (is_dir($old_path)) {
+            kleeja_unlink($old_path);
+        }
+
+        return false;
+    }
+
+    $tmp_backup = null;
+
+    if (file_exists($new_path)) {
+        $tmp_backup = $plugins_folder . '/' . $plugin_name . '_tmp_backup_' . str_replace('.', '', uniqid('', true));
+
+        if (!rename($new_path, $tmp_backup)) {
+            $tmp_backup = null;
+        }
+    }
+
+    if (!rename($old_path, $new_path)) {
+        if ($tmp_backup !== null && file_exists($tmp_backup)) {
+            rename($tmp_backup, $new_path);
+        }
+
+        if (is_dir($old_path)) {
+            kleeja_unlink($old_path);
+        }
+
+        return false;
+    }
+
+    if ($tmp_backup !== null && file_exists($tmp_backup)) {
+        kleeja_unlink($tmp_backup);
+    }
+
+    return is_file($new_path . '/init.php');
+}
+
+/**
  * A text of a help guide in the admin language,
  * plugins can give a plain text or its translations, like ['en' => 'Hello', 'ar' => 'مرحبا']
  * @param  mixed  $text
